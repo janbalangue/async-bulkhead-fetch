@@ -1,0 +1,51 @@
+{
+  "name": "async-bulkhead-fetch",
+  "version": "0.1.0",
+  "description": "Fail-fast admission control for outbound fetch calls.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": "Jan Balangue",
+  "keywords": [
+    "fetch",
+    "bulkhead",
+    "concurrency",
+    "backpressure",
+    "admission-control",
+    "load-shedding",
+    "outbound-http",
+    "downstream",
+    "resilience"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/build-cjs.mjs",
+    "test": "vitest run",
+    "verify": "npm run build && npm test"
+  },
+  "dependencies": {
+    "async-bulkhead-ts": "^0.4.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3",
+    "vitest": "^4.1.5"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
