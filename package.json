@@ -1,6 +1,6 @@
 {
   "name": "async-bulkhead-fetch",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Fail-fast admission control for outbound fetch calls.",
   "type": "module",
   "license": "Apache-2.0",

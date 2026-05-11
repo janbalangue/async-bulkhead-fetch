@@ -152,9 +152,19 @@ const response = await guardedFetch(
 );
 ```
 
+Queue wait timeouts and request timeouts are separate. Compose a downstream request timeout with `AbortSignal.timeout()` or your existing timeout policy:
+
+```ts
+const response = await guardedFetch(
+  'https://api.example.com/items',
+  { signal: AbortSignal.timeout(2_000) },
+  { queueWaitTimeoutMs: 50 },
+);
+```
+
 ## Capacity release behavior
 
-By default, `async-bulkhead-fetch` holds capacity until the response body is consumed, cancelled, or errors.
+By default, `async-bulkhead-fetch` holds capacity until the response body is consumed, cancelled, errors, or the caller's `AbortSignal` aborts after headers have been received.
 
 ```ts
 const response = await guardedFetch('https://api.example.com/items');
@@ -170,6 +180,18 @@ This protects the full outbound HTTP lifecycle for normal API calls. If you do n
 ```ts
 const response = await guardedFetch('https://api.example.com/fire-and-forget');
 await response.body?.cancel();
+```
+
+> **Important:** in default body-scoped mode, unread response bodies hold capacity. Always consume or cancel the body, or use `releaseOn: 'headers'` for intentionally header-only calls.
+
+Cloned responses share the same admission token. Capacity is released only after every original or cloned response body branch that was created has been consumed, cancelled, or errored.
+
+```ts
+const response = await guardedFetch('https://api.example.com/items');
+const clone = response.clone();
+
+await response.json(); // capacity is still held because clone is unread
+await clone.text();    // capacity can now be released
 ```
 
 Or opt into header-scoped release:
@@ -257,7 +279,7 @@ type FetchBulkheadOptions = {
   maxQueue?: number;
   queueWaitTimeoutMs?: number; // admission wait timeout only
   fetch?: typeof fetch;
-  releaseOn?: 'body' | 'headers';
+  releaseOn?: 'body' | 'headers'; // validated at runtime
   label?: string | ((input: RequestInfo | URL, init?: RequestInit) => string | undefined);
   metadata?: (input: RequestInfo | URL, init?: RequestInit) => Record<string, unknown> | undefined;
   onAdmit?: (event: FetchBulkheadEvent) => void | Promise<void>;
@@ -272,7 +294,7 @@ type FetchBulkheadOptions = {
 type FetchBulkheadRequestOptions = {
   queueWaitTimeoutMs?: number;
   signal?: AbortSignal;
-  releaseOn?: 'body' | 'headers';
+  releaseOn?: 'body' | 'headers'; // validated at runtime
   label?: string;
   metadata?: Record<string, unknown>;
 };
@@ -336,10 +358,12 @@ s.hookErrors;
 - `maxQueue > 0` enables bounded FIFO waiting.
 - Caller aborts can cancel queued admission.
 - Caller aborts are forwarded to the underlying fetch call after admission.
+- Caller aborts after headers release capacity in default body-scoped mode.
 - Capacity is always released on fetch error.
-- In default `releaseOn: 'body'` mode, capacity is released when the body is consumed, cancelled, or errors.
+- In default `releaseOn: 'body'` mode, capacity is released when all created body branches are consumed, cancelled, or error out.
 - In `releaseOn: 'headers'` mode, capacity is released when `fetch()` resolves.
 - Duplicate body lifecycle paths do not double-release capacity.
+- `releaseOn` values are validated at runtime.
 
 ## Deployment guidance
 
